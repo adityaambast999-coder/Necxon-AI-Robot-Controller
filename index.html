@@ -1,0 +1,1730 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🤖 AI Robot Controller</title>
+    <style>
+        /* ==========================================
+           1. ROOT VARIABLES & GLOBAL RESET
+           ========================================== */
+        :root {
+            --bg-main: #090d16;
+            --bg-card: #111827;
+            --bg-panel: #1f2937;
+            --border-color: #374151;
+            --accent-blue: #38bdf8;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-amber: #f59e0b;
+            --text-primary: #f9fafb;
+            --text-secondary: #9ca3af;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* ==========================================
+           2. HEADER & ESP32 CONNECTION BAR
+           ========================================== */
+        body.device-mobile-sm { padding: 6px; }
+        body.device-mobile-sm header, body.device-mobile-sm main { max-width: 330px; }
+        body.device-mobile-sm main { grid-template-columns: 1fr; gap: 10px; }
+        body.device-mobile-sm .drive-grid, body.device-mobile-sm .servo-cards, body.device-mobile-sm .hotkey-grid { grid-template-columns: 1fr; }
+        body.device-mobile-sm .arena-wrapper { height: 185px; }
+        body.device-mobile-sm #joystick { width: 105px; height: 105px; }
+        body.device-mobile-sm .dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); }
+
+        body.device-mobile { padding: 8px; }
+        body.device-mobile header, body.device-mobile main { max-width: 380px; }
+        body.device-mobile main { grid-template-columns: 1fr; gap: 12px; }
+        body.device-mobile .drive-grid, body.device-mobile .servo-cards, body.device-mobile .hotkey-grid { grid-template-columns: 1fr; }
+        body.device-mobile .arena-wrapper { height: 215px; }
+        body.device-mobile #joystick { width: 118px; height: 118px; }
+        body.device-mobile .dpad { grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); }
+
+        body.device-mobile-lg { padding: 10px; }
+        body.device-mobile-lg header, body.device-mobile-lg main { max-width: 440px; }
+        body.device-mobile-lg main { grid-template-columns: 1fr; gap: 14px; }
+        body.device-mobile-lg .drive-grid, body.device-mobile-lg .servo-cards, body.device-mobile-lg .hotkey-grid { grid-template-columns: 1fr; }
+        body.device-mobile-lg .arena-wrapper { height: 240px; }
+        body.device-mobile-lg #joystick { width: 130px; height: 130px; }
+        body.device-mobile-lg .dpad { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); }
+
+        body.device-tablet header, body.device-tablet main { max-width: 768px; }
+        body.device-tablet main { grid-template-columns: 1fr 1fr; }
+        body.device-tablet .arena-wrapper { height: 260px; }
+
+        body.device-desktop header, body.device-desktop main { max-width: 1150px; }
+        body.device-desktop main { grid-template-columns: 1fr 1fr; }
+
+        body.device-tv header, body.device-tv main { max-width: 1550px; }
+        body.device-tv main { grid-template-columns: 1fr 1fr; gap: 24px; }
+        body.device-tv .arena-wrapper { height: 380px; }
+        body.device-tv #joystick { width: 165px; height: 165px; }
+        body.device-tv .dpad { grid-template-columns: repeat(3, 66px); grid-template-rows: repeat(3, 66px); }
+
+        /* Automatic Responsive Adaptation for Any Phone Screen Width */
+        @media (max-width: 480px) {
+            body { padding: 8px; }
+            header { padding: 12px; border-radius: 12px; margin-bottom: 12px; }
+            .brand h1 { font-size: 1.05rem; }
+            .brand-icon { width: 40px; height: 40px; font-size: 1.5rem; }
+            .esp-box { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+            main { grid-template-columns: 1fr; gap: 12px; }
+            section { padding: 12px; border-radius: 12px; }
+            .arena-wrapper { height: clamp(180px, 48vw, 240px); }
+            #joystick { width: clamp(105px, 32vw, 132px); height: clamp(105px, 32vw, 132px); }
+            .dpad { grid-template-columns: repeat(3, clamp(44px, 13vw, 54px)); grid-template-rows: repeat(3, clamp(44px, 13vw, 54px)); }
+            .servo-key-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        header {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 16px 20px;
+            margin-bottom: 18px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+            transition: max-width 0.25s ease;
+        }
+
+        .header-top {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            font-size: 2rem;
+            background: rgba(56, 189, 248, 0.15);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .brand h1 {
+            font-size: 1.25rem;
+            letter-spacing: 0.5px;
+            color: var(--accent-blue);
+        }
+
+        .brand p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .header-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .esp-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-panel);
+            padding: 6px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            font-size: 0.85rem;
+        }
+
+        .conn-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent-red);
+            box-shadow: 0 0 8px var(--accent-red);
+            transition: 0.3s;
+        }
+
+        .conn-dot.connected {
+            background: var(--accent-green);
+            box-shadow: 0 0 10px var(--accent-green);
+        }
+
+        .esp-box input {
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 4px 8px;
+            border-radius: 6px;
+            width: 120px;
+            font-size: 0.85rem;
+            user-select: text;
+        }
+
+        .status-badge {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            padding: 6px 14px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+        }
+
+        #status {
+            font-weight: 700;
+            color: var(--accent-amber);
+        }
+
+        .header-bottom {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 10px;
+            padding-top: 10px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        /* ==========================================
+           3. BUTTONS & INTERACTIVE CONTROLS
+           ========================================== */
+        button {
+            background: var(--bg-panel);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            padding: 8px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: all 0.15s ease;
+        }
+
+        button:hover {
+            border-color: var(--accent-blue);
+            background: #283548;
+        }
+
+        button:active, button.active-key {
+            transform: scale(0.95);
+            background: var(--accent-blue);
+            color: #090d16;
+            border-color: var(--accent-blue);
+        }
+
+        .btn-primary {
+            background: var(--accent-blue);
+            color: #090d16;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            background: #7dd3fc;
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.2);
+            border-color: var(--accent-red);
+            color: #fca5a5;
+        }
+
+        .btn-danger:hover {
+            background: var(--accent-red);
+            color: white;
+        }
+
+        /* ==========================================
+           4. MAIN GRID & CARDS
+           ========================================== */
+        main {
+            width: 100%;
+            max-width: 1100px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+            gap: 18px;
+        }
+
+        section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+        }
+
+        section.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .section-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+
+        .section-header h2 {
+            font-size: 1.05rem;
+            color: var(--text-primary);
+        }
+
+        .section-header > div {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 0.82rem;
+        }
+
+        #telemetryCoords {
+            color: var(--accent-blue);
+        }
+
+        #maxSpeedSlider {
+            width: 90px;
+        }
+
+        /* ==========================================
+           5. LIVE ROBOT MOVEMENT ARENA
+           ========================================== */
+        .arena-wrapper {
+            position: relative;
+            width: 100%;
+            height: 290px;
+            background: radial-gradient(circle at center, #0f172a 0%, #05080f 100%);
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        #robotArenaCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .radar-scanline {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(rgba(16, 185, 129, 0.03) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        .hud-bottom-left {
+            position: absolute;
+            bottom: 10px;
+            left: 12px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border-color);
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            color: var(--accent-blue);
+        }
+
+        .hud-top-left {
+            position: absolute;
+            top: 10px;
+            left: 12px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--accent-green);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .live-dot {
+            animation: pulseLive 1.2s infinite;
+        }
+
+        @keyframes pulseLive {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.2; }
+        }
+
+        /* ==========================================
+           6. DRIVE CONTROLS (JOYSTICK & D-PAD)
+           ========================================== */
+        .drive-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            align-items: center;
+        }
+
+        @media (max-width: 550px) {
+            .drive-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .control-box {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-box > span:last-child {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .box-label {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        #joystick {
+            width: 130px;
+            height: 130px;
+            background: radial-gradient(circle, #1f2937 0%, #0f172a 100%);
+            border: 2px solid var(--accent-blue);
+            border-radius: 50%;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+            box-shadow: inset 0 0 15px rgba(56, 189, 248, 0.25);
+        }
+
+        #stick {
+            width: 48px;
+            height: 48px;
+            background: radial-gradient(circle at 30% 30%, #7dd3fc, #0284c7);
+            border-radius: 50%;
+            position: absolute;
+            cursor: grab;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+        }
+
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 52px);
+            grid-template-rows: repeat(3, 52px);
+            gap: 6px;
+        }
+
+        .dpad button {
+            padding: 0;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .dpad .btn-danger {
+            font-size: 0.75rem;
+        }
+
+        /* ==========================================
+           7. SERVO HANDS CONTROL
+           ========================================== */
+        .servo-quick-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: var(--bg-panel);
+            padding: 10px 12px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+        }
+
+        .servo-quick-bar > div {
+            display: flex;
+            gap: 6px;
+        }
+
+        .servo-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        @media (max-width: 550px) {
+            .servo-cards {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .servo-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .servo-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+
+        .servo-header small {
+            color: var(--text-secondary);
+        }
+
+        .servo-val {
+            color: var(--accent-green);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent-blue);
+            cursor: pointer;
+        }
+
+        .servo-btns {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .servo-btns button {
+            padding: 6px 4px;
+            font-size: 0.78rem;
+        }
+
+        /* ==========================================
+           8. KEYBOARD HOTKEYS PANEL
+           ========================================== */
+        .hotkey-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        @media (max-width: 650px) {
+            .hotkey-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .key-dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            width: 100%;
+        }
+
+        #key-Space {
+            width: 100%;
+        }
+
+        .servo-key-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            width: 100%;
+        }
+
+        .key-btn {
+            font-size: 0.75rem;
+            padding: 8px 4px;
+            line-height: 1.3;
+        }
+
+        .key-btn span {
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        /* ==========================================
+           9. TRILINGUAL AI CHATBOX & VOICE MIC
+           ========================================== */
+        #chatMessages {
+            height: 190px;
+            overflow-y: auto;
+            background: #0b101b;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 0.88rem;
+            user-select: text;
+        }
+
+        .msg-bot {
+            background: var(--bg-panel);
+            border-left: 3px solid var(--accent-blue);
+            padding: 8px 12px;
+            border-radius: 8px;
+            align-self: flex-start;
+            max-width: 85%;
+        }
+
+        .msg-user {
+            background: rgba(56, 189, 248, 0.15);
+            border-right: 3px solid var(--accent-green);
+            padding: 8px 12px;
+            border-radius: 8px;
+            align-self: flex-end;
+            max-width: 85%;
+        }
+
+        .chat-input-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .chat-input-row input {
+            flex: 1;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            user-select: text;
+        }
+
+        select {
+            background: var(--bg-panel);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            padding: 7px 10px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TOP HEADER & ESP32 CONNECTION -->
+    <header>
+        <div class="header-top">
+            <div class="brand">
+                <div class="brand-icon">🤖</div>
+                <div>
+                    <h1>AI ROBOT CONTROLLER</h1>
+                    <p>ESP32 DevKit V1 &bull; Bluetooth &bull; Wi-Fi &bull; IP &bull; Live Arena &bull; Voice AI</p>
+                </div>
+            </div>
+
+            <div class="header-controls">
+                <div class="esp-box" title="Har Phone & Screen Size ke Hisab se Fit Karein">
+                    <span>📱</span>
+                    <select id="deviceSizeSelect" onchange="changeDeviceLayout()">
+                        <option value="auto" selected>🔄 Auto Fit (Har Phone)</option>
+                        <option value="mobile-sm">📱 Small Phone (320px)</option>
+                        <option value="mobile">📱 Normal Phone (360px)</option>
+                        <option value="mobile-lg">📲 Large Phone (412px+)</option>
+                        <option value="tablet">📟 Tablet (768px)</option>
+                        <option value="desktop">💻 Desktop / PC</option>
+                    </select>
+                    <select id="uiZoomSelect" onchange="changeUiZoom()" title="Screen Fit Scale">
+                        <option value="0.8">80%</option>
+                        <option value="0.9">90%</option>
+                        <option value="1" selected>100%</option>
+                        <option value="1.1">110%</option>
+                        <option value="1.2">120%</option>
+                    </select>
+                </div>
+
+                <div class="esp-box">
+                    <span id="connDot" class="conn-dot" title="Disconnected"></span>
+                    <select id="connModeSelect" onchange="switchConnectionMode()">
+                        <option value="ble" selected>🔵 Bluetooth (BLE)</option>
+                        <option value="wifi">📶 Wi-Fi (robot.local)</option>
+                        <option value="ip">🌐 Manual IP</option>
+                    </select>
+                    <input id="espIpInput" type="text" value="192.168.4.1" placeholder="192.168.4.1" style="display: none;">
+                    <button id="connectBtn" class="btn-primary" onclick="handleMasterConnect()">Connect BLE</button>
+                </div>
+
+                <div class="status-badge">
+                    <span>Status:</span>
+                    <span id="status">STOP</span>
+                </div>
+            </div>
+        </div>
+        <div class="header-bottom">
+            <span>📡 Bridge Status: <strong id="espLinkState">Standby (Select Bluetooth, Wi-Fi, or IP)</strong></span>
+            <span>Last Packet: <code id="lastPacketLog">None</code></span>
+        </div>
+    </header>
+
+    <!-- MAIN CONTROLLER SECTION -->
+    <main>
+
+        <!-- 0. LIVE ROBOT MOVEMENT SCREEN -->
+        <section class="full-width">
+            <div class="section-header">
+                <h2>📡 Live Robot Movement Screen</h2>
+                <div>
+                    <span id="telemetryCoords">X: 0 | Y: 0 | Rot: 0°</span>
+                    <button onclick="resetArenaRobot()">🎯 Center</button>
+                </div>
+            </div>
+
+            <div class="arena-wrapper">
+                <canvas id="robotArenaCanvas"></canvas>
+                <div class="radar-scanline"></div>
+                <div class="hud-bottom-left">
+                    L-Hand: <strong id="hudLeftArm">90°</strong> | 
+                    R-Hand: <strong id="hudRightArm">90°</strong>
+                </div>
+                <div class="hud-top-left">
+                    <span class="live-dot">●</span> LIVE SIMULATOR
+                </div>
+            </div>
+        </section>
+
+        <!-- 1. MOVEMENT: JOYSTICK + DIRECTION BUTTONS -->
+        <section>
+            <div class="section-header">
+                <h2>🕹️ Drive Controls</h2>
+                <div>
+                    <span>⚡ Speed:</span>
+                    <input type="range" id="maxSpeedSlider" min="30" max="100" value="100">
+                    <span id="maxSpeedLabel">100%</span>
+                </div>
+            </div>
+
+            <div class="drive-grid">
+                <!-- ANALOG JOYSTICK -->
+                <div class="control-box">
+                    <span class="box-label">🎯 Analog Joystick</span>
+                    <div id="joystick">
+                        <div id="stick"></div>
+                    </div>
+                    <span>Drag stick to move</span>
+                </div>
+
+                <!-- DIRECTION BUTTONS -->
+                <div class="control-box">
+                    <span class="box-label">🎮 Direction Buttons</span>
+                    <div class="dpad">
+                        <div></div>
+                        <button onmousedown="startMove('FORWARD')" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove('FORWARD'); event.preventDefault();" ontouchend="stopMove()">⬆️</button>
+                        <div></div>
+
+                        <button onmousedown="startMove('LEFT')" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove('LEFT'); event.preventDefault();" ontouchend="stopMove()">⬅️</button>
+                        <button class="btn-danger" onclick="stopMove()">STOP</button>
+                        <button onmousedown="startMove('RIGHT')" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove('RIGHT'); event.preventDefault();" ontouchend="stopMove()">➡️</button>
+
+                        <div></div>
+                        <button onmousedown="startMove('BACK')" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove('BACK'); event.preventDefault();" ontouchend="stopMove()">⬇️</button>
+                        <div></div>
+                    </div>
+                    <span>Hold button to move</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. SERVO HANDS CONTROL -->
+        <section>
+            <div class="section-header">
+                <h2>🦾 Servo Hands (Up / Down)</h2>
+                <div>
+                    <button onclick="waveHands()">👋 Wave</button>
+                    <button onclick="setBothServos(90)">🔄 Rest (90°)</button>
+                </div>
+            </div>
+
+            <div class="servo-quick-bar">
+                <span>⚡ Both Hands:</span>
+                <div>
+                    <button onclick="setBothServos(180)">⬆️ Both Up</button>
+                    <button onclick="setBothServos(90)">➖ Mid</button>
+                    <button onclick="setBothServos(0)">⬇️ Both Down</button>
+                </div>
+            </div>
+
+            <div class="servo-cards">
+                <!-- LEFT HAND SERVO -->
+                <div class="servo-card">
+                    <div class="servo-header">
+                        <span>Left Hand <small>[Q / E]</small></span>
+                        <span id="servo1-val" class="servo-val">90°</span>
+                    </div>
+                    <input type="range" id="servo1-slider" min="0" max="180" value="90" oninput="setServo(1, this.value)">
+                    <div class="servo-btns">
+                        <button onclick="setServo(1, 0)">⬇️ Down</button>
+                        <button onclick="setServo(1, 90)">➖ Mid</button>
+                        <button onclick="setServo(1, 180)">⬆️ Up</button>
+                    </div>
+                </div>
+
+                <!-- RIGHT HAND SERVO -->
+                <div class="servo-card">
+                    <div class="servo-header">
+                        <span>Right Hand <small>[U / O]</small></span>
+                        <span id="servo2-val" class="servo-val">90°</span>
+                    </div>
+                    <input type="range" id="servo2-slider" min="0" max="180" value="90" oninput="setServo(2, this.value)">
+                    <div class="servo-btns">
+                        <button onclick="setServo(2, 0)">⬇️ Down</button>
+                        <button onclick="setServo(2, 90)">➖ Mid</button>
+                        <button onclick="setServo(2, 180)">⬆️ Up</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. KEYBOARD CONTROL BUTTONS -->
+        <section class="full-width">
+            <div class="section-header">
+                <h2>⌨️ Keyboard Control Buttons</h2>
+                <span>Click button or press key on keyboard</span>
+            </div>
+
+            <div class="hotkey-grid">
+                <!-- DRIVE KEYS -->
+                <div class="control-box">
+                    <span class="box-label">🚗 Drive Hotkeys</span>
+                    <div class="key-dpad">
+                        <div></div>
+                        <button id="key-w" class="key-btn" onmousedown="startMove('FORWARD')" onmouseup="stopMove()">[W / ⬆️]<br><span>Forward</span></button>
+                        <div></div>
+
+                        <button id="key-a" class="key-btn" onmousedown="startMove('LEFT')" onmouseup="stopMove()">[A / ⬅️]<br><span>Left</span></button>
+                        <button id="key-s" class="key-btn" onmousedown="startMove('BACK')" onmouseup="stopMove()">[S / ⬇️]<br><span>Back</span></button>
+                        <button id="key-d" class="key-btn" onmousedown="startMove('RIGHT')" onmouseup="stopMove()">[D / ➡️]<br><span>Right</span></button>
+                    </div>
+                    <button id="key-Space" class="btn-danger" onclick="stopMove()">[SPACE] — Emergency Stop</button>
+                </div>
+
+                <!-- SERVO HAND KEYS -->
+                <div class="control-box">
+                    <span class="box-label">🦾 Servo Hand Hotkeys</span>
+                    <div class="servo-key-grid">
+                        <button id="key-q" class="key-btn" onclick="stepServo(1, 15)">[Q]<br><span>Left Up</span></button>
+                        <button id="key-e" class="key-btn" onclick="stepServo(1, -15)">[E]<br><span>Left Down</span></button>
+                        <button id="key-u" class="key-btn" onclick="stepServo(2, 15)">[U]<br><span>Right Up</span></button>
+                        <button id="key-o" class="key-btn" onclick="stepServo(2, -15)">[O]<br><span>Right Down</span></button>
+                        <button id="key-r" class="key-btn" onclick="setBothServos(180)">[R]<br><span>Both Up</span></button>
+                        <button id="key-f" class="key-btn" onclick="setBothServos(0)">[F]<br><span>Both Down</span></button>
+                        <button id="key-h" class="key-btn" onclick="waveHands()">[H]<br><span>Wave 👋</span></button>
+                        <button id="key-c" class="key-btn" onclick="setBothServos(90)">[C]<br><span>Rest 90°</span></button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. AI CHATBOX & VOICE MICROPHONE PANEL -->
+        <section class="full-width">
+            <div class="section-header">
+                <h2>🤖 AI Assistant Chat & Voice Mic</h2>
+                <div>
+                    <select id="chatLangSelect" onchange="updateChatLanguage()">
+                        <option value="en">English 🇬🇧</option>
+                        <option value="hi">Hindi (हिंदी) 🇮🇳</option>
+                        <option value="hinglish" selected>Hinglish 🇮🇳</option>
+                    </select>
+
+                    <button id="micBtn" onclick="toggleVoiceMic()">
+                        🎤 <span id="micStatusText">Voice Mic: OFF</span>
+                    </button>
+                    <button onclick="clearChat()">🗑️ Clear</button>
+                </div>
+            </div>
+
+            <div id="chatMessages">
+                <div class="msg-bot">
+                    🤖 <b>Robot AI:</b> Namaste! Command type karein ya Mic 🎤 dabakar bolein (e.g., "aage chalo", "haath hilao", "stop").
+                </div>
+            </div>
+
+            <div class="chat-input-row">
+                <input type="text" id="chatInput" placeholder="Type a message or command..." onkeydown="if(event.key==='Enter') handleUserChat()">
+                <button class="btn-primary" onclick="handleUserChat()">Send 🚀</button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // ==========================================
+        // 1. GLOBAL ROBOT STATE & 3-IN-1 HYBRID BRIDGE (BLE + WI-FI + IP)
+        // ==========================================
+        const BLE_SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+        const BLE_CHAR_UUID    = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+
+        let activeConnMode = "ble"; // 'ble', 'wifi', or 'ip'
+        let isConnected = false;
+
+        // BLE State
+        let bleDevice = null;
+        let bleCharacteristic = null;
+        let isSendingBle = false;
+
+        // Wi-Fi / IP Host
+        let activeHost = "robot.local";
+
+        let currentMoveDir = "STOP";
+        let currentSpeedRatio = 1.0;
+        let leftServoAngle = 90;
+        let rightServoAngle = 90;
+        let lastMovePacketTime = 0;
+
+        // Simulator Physics State
+        let robotSim = {
+            x: 0,
+            y: 0,
+            angle: 0, // radians (0 = facing up)
+            trail: [],
+            pulseRadius: 0
+        };
+
+        const speedSlider = document.getElementById("maxSpeedSlider");
+        const speedLabel = document.getElementById("maxSpeedLabel");
+        if (speedSlider && speedLabel) {
+            speedSlider.addEventListener("input", () => {
+                speedLabel.textContent = speedSlider.value + "%";
+            });
+        }
+
+        // --- DEVICE & SCREEN SIZE CONTROLLER ---
+        function changeDeviceLayout() {
+            const mode = document.getElementById("deviceSizeSelect").value;
+            document.body.classList.remove("device-mobile-sm", "device-mobile", "device-mobile-lg", "device-tablet", "device-desktop", "device-tv");
+            if (mode !== "auto") {
+                document.body.classList.add("device-" + mode);
+            }
+            localStorage.setItem("robot_device_mode", mode);
+            setTimeout(resizeCanvas, 60);
+        }
+
+        function changeUiZoom() {
+            const zoomVal = parseFloat(document.getElementById("uiZoomSelect").value);
+            document.documentElement.style.fontSize = (16 * zoomVal) + "px";
+            localStorage.setItem("robot_ui_zoom", zoomVal);
+            setTimeout(resizeCanvas, 60);
+        }
+
+        function restoreSavedDisplaySettings() {
+            const savedMode = localStorage.getItem("robot_device_mode");
+            const savedZoom = localStorage.getItem("robot_ui_zoom");
+            if (savedMode && document.getElementById("deviceSizeSelect")) {
+                document.getElementById("deviceSizeSelect").value = savedMode;
+                changeDeviceLayout();
+            }
+            if (savedZoom && document.getElementById("uiZoomSelect")) {
+                document.getElementById("uiZoomSelect").value = savedZoom;
+                changeUiZoom();
+            }
+        }
+
+        function switchConnectionMode() {
+            disconnectActive();
+            activeConnMode = document.getElementById("connModeSelect").value;
+            const ipInput = document.getElementById("espIpInput");
+            const btn = document.getElementById("connectBtn");
+            const linkState = document.getElementById("espLinkState");
+
+            if (activeConnMode === "ble") {
+                ipInput.style.display = "none";
+                btn.textContent = "Connect BLE";
+                linkState.textContent = "Bluetooth Mode Ready (Click Connect BLE)";
+            } else if (activeConnMode === "wifi") {
+                ipInput.style.display = "none";
+                btn.textContent = "Connect Wi-Fi";
+                linkState.textContent = "Wi-Fi Auto Mode Ready (Connect to AI_Robot_WiFi)";
+            } else {
+                ipInput.style.display = "inline-block";
+                btn.textContent = "Connect IP";
+                linkState.textContent = "Manual IP Mode Ready";
+            }
+        }
+
+        function disconnectActive() {
+            if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+                bleDevice.gatt.disconnect();
+            }
+            isConnected = false;
+            bleCharacteristic = null;
+            const dot = document.getElementById("connDot");
+            const btn = document.getElementById("connectBtn");
+            const linkState = document.getElementById("espLinkState");
+
+            if (dot) dot.classList.remove("connected");
+            if (btn) {
+                btn.textContent = activeConnMode === "ble" ? "Connect BLE" : (activeConnMode === "wifi" ? "Connect Wi-Fi" : "Connect IP");
+            }
+            if (linkState) {
+                linkState.textContent = "Disconnected";
+                linkState.style.color = "#9ca3af";
+            }
+        }
+
+        async function handleMasterConnect() {
+            if (isConnected) {
+                disconnectActive();
+                return;
+            }
+
+            if (activeConnMode === "ble") {
+                await connectBluetooth();
+            } else if (activeConnMode === "wifi") {
+                await connectWifiAuto();
+            } else if (activeConnMode === "ip") {
+                const manualIp = document.getElementById("espIpInput").value.trim();
+                await connectHttpHost(manualIp);
+            }
+        }
+
+        // --- MODE 1: BLUETOOTH (BLE) ---
+        async function connectBluetooth() {
+            const btn = document.getElementById("connectBtn");
+            const dot = document.getElementById("connDot");
+            const linkState = document.getElementById("espLinkState");
+
+            if (!navigator.bluetooth) {
+                linkState.textContent = "BLE Not Supported (Use Chrome / Edge)";
+                linkState.style.color = "#ef4444";
+                return;
+            }
+
+            try {
+                bleDevice = await navigator.bluetooth.requestDevice({
+                    filters: [{ name: "AI_Robot_ESP32" }],
+                    optionalServices: [BLE_SERVICE_UUID]
+                });
+
+                linkState.textContent = "Connecting BLE to " + bleDevice.name + "...";
+                linkState.style.color = "#f59e0b";
+
+                bleDevice.addEventListener("gattserverdisconnected", disconnectActive);
+
+                const server = await bleDevice.gatt.connect();
+                const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+                bleCharacteristic = await service.getCharacteristic(BLE_CHAR_UUID);
+
+                isConnected = true;
+                dot.classList.add("connected");
+                btn.textContent = "Disconnect";
+                linkState.textContent = "Connected via Bluetooth (" + bleDevice.name + ")";
+                linkState.style.color = "#10b981";
+            } catch (err) {
+                isConnected = false;
+                dot.classList.remove("connected");
+                if (err.name === "NotFoundError") {
+                    linkState.textContent = "Cancelled / AI_Robot_ESP32 Not Found";
+                } else if (err.name === "SecurityError") {
+                    linkState.textContent = "Blocked in Preview! Download & Open in Chrome";
+                } else {
+                    linkState.textContent = "BLE Error: " + err.message;
+                }
+                linkState.style.color = "#ef4444";
+            }
+        }
+
+        // --- MODE 2: WI-FI AUTO (robot.local & 192.168.4.1) ---
+        async function connectWifiAuto() {
+            const linkState = document.getElementById("espLinkState");
+            linkState.textContent = "Scanning Wi-Fi (robot.local & 192.168.4.1)...";
+            linkState.style.color = "#f59e0b";
+
+            const candidates = ["robot.local", "192.168.4.1"];
+            for (const host of candidates) {
+                const ok = await pingHttpHost(host);
+                if (ok) {
+                    activeHost = host;
+                    isConnected = true;
+                    document.getElementById("connDot").classList.add("connected");
+                    document.getElementById("connectBtn").textContent = "Disconnect";
+                    linkState.textContent = "Connected via Wi-Fi (" + host + ")";
+                    linkState.style.color = "#10b981";
+                    return;
+                }
+            }
+
+            linkState.textContent = "Wi-Fi Robot Not Found (Connect to AI_Robot_WiFi)";
+            linkState.style.color = "#ef4444";
+        }
+
+        // --- MODE 3: MANUAL IP ---
+        async function connectHttpHost(ip) {
+            const btn = document.getElementById("connectBtn");
+            const dot = document.getElementById("connDot");
+            const linkState = document.getElementById("espLinkState");
+
+            if (!ip) {
+                linkState.textContent = "Please enter valid IP address";
+                linkState.style.color = "#ef4444";
+                return;
+            }
+
+            linkState.textContent = "Connecting to IP " + ip + "...";
+            linkState.style.color = "#f59e0b";
+
+            const ok = await pingHttpHost(ip);
+            if (ok) {
+                activeHost = ip;
+                isConnected = true;
+                dot.classList.add("connected");
+                btn.textContent = "Disconnect";
+                linkState.textContent = "Connected via IP (" + ip + ")";
+                linkState.style.color = "#10b981";
+            } else {
+                isConnected = false;
+                dot.classList.remove("connected");
+                linkState.textContent = "IP Unreachable / Simulator Mode";
+                linkState.style.color = "#ef4444";
+            }
+        }
+
+        async function pingHttpHost(host) {
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 2000);
+                const res = await fetch(`http://${host}/ping`, { signal: controller.signal });
+                clearTimeout(timeoutId);
+                return res.ok;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // --- UNIFIED PACKET SENDER ---
+        async function sendUnifiedCommand(bleCmd, httpEndpoint) {
+            const logEl = document.getElementById("lastPacketLog");
+            if (logEl) {
+                logEl.textContent = activeConnMode === "ble" ? bleCmd : `${activeHost}${httpEndpoint}`;
+            }
+            if (!isConnected) return;
+
+            if (activeConnMode === "ble") {
+                if (!bleCharacteristic || isSendingBle) return;
+                try {
+                    isSendingBle = true;
+                    const encoder = new TextEncoder();
+                    await bleCharacteristic.writeValue(encoder.encode(bleCmd));
+                } catch (e) {
+                    // Ignore transient GATT busy errors
+                } finally {
+                    isSendingBle = false;
+                }
+            } else {
+                fetch(`http://${activeHost}${httpEndpoint}`, { mode: "no-cors" }).catch(() => {});
+            }
+        }
+
+        // ==========================================
+        // 2. MOVEMENT & SERVO CONTROLS
+        // ==========================================
+        function startMove(dir, speedRatio = 1.0) {
+            const maxSpd = speedSlider ? parseInt(speedSlider.value, 10) : 100;
+            const finalSpeed = Math.round(maxSpd * speedRatio);
+
+            currentMoveDir = dir;
+            currentSpeedRatio = speedRatio;
+
+            const statusEl = document.getElementById("status");
+            if (statusEl) {
+                statusEl.textContent = `${dir} (${finalSpeed}%)`;
+                statusEl.style.color = "#10b981";
+            }
+
+            const now = Date.now();
+            if (now - lastMovePacketTime > 90) {
+                sendUnifiedCommand(`MOVE:${dir}:${finalSpeed}`, `/move?dir=${dir}&speed=${finalSpeed}`);
+                lastMovePacketTime = now;
+            }
+        }
+
+        function stopMove() {
+            currentMoveDir = "STOP";
+            currentSpeedRatio = 0;
+            const statusEl = document.getElementById("status");
+            if (statusEl) {
+                statusEl.textContent = "STOP";
+                statusEl.style.color = "#f59e0b";
+            }
+            sendUnifiedCommand(`MOVE:STOP:0`, `/move?dir=STOP&speed=0`);
+        }
+
+        function setServo(id, angle) {
+            angle = Math.max(0, Math.min(180, parseInt(angle, 10)));
+            if (id === 1) {
+                leftServoAngle = angle;
+                document.getElementById("servo1-slider").value = angle;
+                document.getElementById("servo1-val").textContent = angle + "°";
+                document.getElementById("hudLeftArm").textContent = angle + "°";
+            } else if (id === 2) {
+                rightServoAngle = angle;
+                document.getElementById("servo2-slider").value = angle;
+                document.getElementById("servo2-val").textContent = angle + "°";
+                document.getElementById("hudRightArm").textContent = angle + "°";
+            }
+            sendUnifiedCommand(`SERVO:${id}:${angle}`, `/servo?id=${id}&angle=${angle}`);
+        }
+
+        function stepServo(id, delta) {
+            const current = id === 1 ? leftServoAngle : rightServoAngle;
+            setServo(id, current + delta);
+        }
+
+        function setBothServos(angle) {
+            setServo(1, angle);
+            setServo(2, angle);
+        }
+
+        function waveHands() {
+            let count = 0;
+            const waveInterval = setInterval(() => {
+                if (count % 2 === 0) {
+                    setServo(1, 165);
+                    setServo(2, 35);
+                } else {
+                    setServo(1, 35);
+                    setServo(2, 165);
+                }
+                count++;
+                if (count >= 6) {
+                    clearInterval(waveInterval);
+                    setBothServos(90);
+                }
+            }, 300);
+        }
+
+        // ==========================================
+        // 3. ANALOG JOYSTICK LOGIC
+        // ==========================================
+        const joystick = document.getElementById("joystick");
+        const stick = document.getElementById("stick");
+        let isDraggingStick = false;
+
+        function handleJoystickMove(clientX, clientY) {
+            if (!joystick || !stick) return;
+            const rect = joystick.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const maxRadius = rect.width / 2 - 24;
+
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const distance = Math.hypot(dx, dy);
+
+            if (distance > maxRadius) {
+                dx = (dx / distance) * maxRadius;
+                dy = (dy / distance) * maxRadius;
+            }
+
+            stick.style.transform = `translate(${dx}px, ${dy}px)`;
+
+            const normDist = Math.min(1, distance / maxRadius);
+            if (normDist < 0.2) {
+                stopMove();
+                return;
+            }
+
+            const angleDeg = Math.atan2(dy, dx) * (180 / Math.PI);
+            if (angleDeg >= -135 && angleDeg < -45) {
+                startMove("FORWARD", normDist);
+            } else if (angleDeg >= 45 && angleDeg < 135) {
+                startMove("BACK", normDist);
+            } else if (angleDeg >= -45 && angleDeg < 45) {
+                startMove("RIGHT", normDist);
+            } else {
+                startMove("LEFT", normDist);
+            }
+        }
+
+        function resetJoystick() {
+            isDraggingStick = false;
+            if (stick) stick.style.transform = "translate(0px, 0px)";
+            stopMove();
+        }
+
+        if (joystick) {
+            joystick.addEventListener("mousedown", (e) => {
+                isDraggingStick = true;
+                handleJoystickMove(e.clientX, e.clientY);
+            });
+            window.addEventListener("mousemove", (e) => {
+                if (isDraggingStick) handleJoystickMove(e.clientX, e.clientY);
+            });
+            window.addEventListener("mouseup", () => {
+                if (isDraggingStick) resetJoystick();
+            });
+
+            joystick.addEventListener("touchstart", (e) => {
+                isDraggingStick = true;
+                handleJoystickMove(e.touches[0].clientX, e.touches[0].clientY);
+                e.preventDefault();
+            }, { passive: false });
+            window.addEventListener("touchmove", (e) => {
+                if (isDraggingStick) {
+                    handleJoystickMove(e.touches[0].clientX, e.touches[0].clientY);
+                    e.preventDefault();
+                }
+            }, { passive: false });
+            window.addEventListener("touchend", () => {
+                if (isDraggingStick) resetJoystick();
+            });
+        }
+
+        // ==========================================
+        // 4. KEYBOARD SHORTCUTS
+        // ==========================================
+        const activeKeys = new Set();
+
+        window.addEventListener("keydown", (e) => {
+            if (document.activeElement.tagName === "INPUT") return;
+            const key = e.key.toLowerCase();
+            if (activeKeys.has(key)) return;
+            activeKeys.add(key);
+
+            if (key === "w" || e.key === "ArrowUp") { startMove("FORWARD"); highlightKey("key-w", true); }
+            else if (key === "s" || e.key === "ArrowDown") { startMove("BACK"); highlightKey("key-s", true); }
+            else if (key === "a" || e.key === "ArrowLeft") { startMove("LEFT"); highlightKey("key-a", true); }
+            else if (key === "d" || e.key === "ArrowRight") { startMove("RIGHT"); highlightKey("key-d", true); }
+            else if (e.code === "Space") { e.preventDefault(); stopMove(); highlightKey("key-Space", true); }
+            else if (key === "q") { stepServo(1, 15); highlightKey("key-q", true); }
+            else if (key === "e") { stepServo(1, -15); highlightKey("key-e", true); }
+            else if (key === "u") { stepServo(2, 15); highlightKey("key-u", true); }
+            else if (key === "o") { stepServo(2, -15); highlightKey("key-o", true); }
+            else if (key === "r") { setBothServos(180); highlightKey("key-r", true); }
+            else if (key === "f") { setBothServos(0); highlightKey("key-f", true); }
+            else if (key === "h") { waveHands(); highlightKey("key-h", true); }
+            else if (key === "c") { setBothServos(90); highlightKey("key-c", true); }
+        });
+
+        window.addEventListener("keyup", (e) => {
+            const key = e.key.toLowerCase();
+            activeKeys.delete(key);
+
+            if (["w", "s", "a", "d"].includes(key) || ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+                stopMove();
+            }
+            document.querySelectorAll(".active-key").forEach(el => el.classList.remove("active-key"));
+        });
+
+        function highlightKey(id, state) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle("active-key", state);
+        }
+
+        // ==========================================
+        // 5. LIVE ROBOT MOVEMENT CANVAS RENDERER
+        // ==========================================
+        const canvas = document.getElementById("robotArenaCanvas");
+        const ctx = canvas ? canvas.getContext("2d") : null;
+
+        function resizeCanvas() {
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        function resetArenaRobot() {
+            robotSim.x = 0;
+            robotSim.y = 0;
+            robotSim.angle = 0;
+            robotSim.trail = [];
+        }
+
+        function updateAndDrawArena() {
+            if (!canvas || !ctx) return;
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            // Update Robot Physics
+            const maxSpd = speedSlider ? parseInt(speedSlider.value, 10) : 100;
+            const speedFactor = (maxSpd / 100) * (currentSpeedRatio || 1) * 2.6;
+            if (currentMoveDir === "FORWARD") {
+                robotSim.x += Math.sin(robotSim.angle) * speedFactor;
+                robotSim.y -= Math.cos(robotSim.angle) * speedFactor;
+            } else if (currentMoveDir === "BACK") {
+                robotSim.x -= Math.sin(robotSim.angle) * speedFactor;
+                robotSim.y += Math.cos(robotSim.angle) * speedFactor;
+            } else if (currentMoveDir === "LEFT") {
+                robotSim.angle -= 0.045 * (currentSpeedRatio || 1);
+            } else if (currentMoveDir === "RIGHT") {
+                robotSim.angle += 0.045 * (currentSpeedRatio || 1);
+            }
+
+            // Boundary clamp inside arena
+            const boundX = cx - 35;
+            const boundY = cy - 35;
+            robotSim.x = Math.max(-boundX, Math.min(boundX, robotSim.x));
+            robotSim.y = Math.max(-boundY, Math.min(boundY, robotSim.y));
+
+            if (currentMoveDir !== "STOP") {
+                robotSim.trail.push({ x: cx + robotSim.x, y: cy + robotSim.y });
+                if (robotSim.trail.length > 60) robotSim.trail.shift();
+            }
+
+            // Telemetry Update
+            const deg = Math.round(((robotSim.angle * 180 / Math.PI) % 360 + 360) % 360);
+            const coordsEl = document.getElementById("telemetryCoords");
+            if (coordsEl) {
+                coordsEl.textContent = `X: ${Math.round(robotSim.x)} | Y: ${Math.round(-robotSim.y)} | Rot: ${deg}°`;
+            }
+
+            // Clear Canvas
+            ctx.clearRect(0, 0, w, h);
+
+            // Draw Radar Grid
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
+            ctx.lineWidth = 1;
+            const gridSize = 35;
+            for (let gx = cx % gridSize; gx < w; gx += gridSize) {
+                ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+            }
+            for (let gy = cy % gridSize; gy < h; gy += gridSize) {
+                ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+            }
+
+            // Draw Radar Rings
+            ctx.strokeStyle = "rgba(16, 185, 129, 0.25)";
+            [60, 120].forEach(r => {
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.stroke();
+            });
+
+            // Draw Motion Trail
+            if (robotSim.trail.length > 1) {
+                ctx.beginPath();
+                ctx.strokeStyle = "rgba(16, 185, 129, 0.65)";
+                ctx.lineWidth = 3;
+                ctx.moveTo(robotSim.trail[0].x, robotSim.trail[0].y);
+                for (let i = 1; i < robotSim.trail.length; i++) {
+                    ctx.lineTo(robotSim.trail[i].x, robotSim.trail[i].y);
+                }
+                ctx.stroke();
+            }
+
+            // Draw Robot Body
+            const rx = cx + robotSim.x;
+            const ry = cy + robotSim.y;
+
+            // Sonar Pulse Ring around Robot
+            robotSim.pulseRadius = (robotSim.pulseRadius + 0.6) % 55;
+            ctx.beginPath();
+            ctx.arc(rx, ry, 22 + robotSim.pulseRadius, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(56, 189, 248, ${0.4 - robotSim.pulseRadius / 140})`;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(rx, ry);
+            ctx.rotate(robotSim.angle);
+
+            // Wheels
+            ctx.fillStyle = "#334155";
+            ctx.fillRect(-23, -14, 6, 28);
+            ctx.fillRect(17, -14, 6, 28);
+
+            // Servo Arms (Left & Right)
+            const lArmLen = 14 + (leftServoAngle / 180) * 18;
+            const rArmLen = 14 + (rightServoAngle / 180) * 18;
+            const lArmTilt = ((90 - leftServoAngle) / 90) * 0.45;
+            const rArmTilt = ((rightServoAngle - 90) / 90) * 0.45;
+
+            // Left Servo Hand
+            ctx.save();
+            ctx.translate(-20, -4);
+            ctx.rotate(lArmTilt);
+            ctx.fillStyle = "#10b981";
+            ctx.fillRect(-4, -lArmLen, 5, lArmLen);
+            ctx.restore();
+
+            // Right Servo Hand
+            ctx.save();
+            ctx.translate(20, -4);
+            ctx.rotate(rArmTilt);
+            ctx.fillStyle = "#10b981";
+            ctx.fillRect(-1, -rArmLen, 5, rArmLen);
+            ctx.restore();
+
+            // Chassis Body
+            ctx.fillStyle = "#0ea5e9";
+            ctx.strokeStyle = "#e0f2fe";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-17, -20, 34, 40, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            // Front Direction Visor / Eyes
+            ctx.fillStyle = "#090d16";
+            ctx.fillRect(-11, -15, 22, 7);
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(-8, -13, 5, 3);
+            ctx.fillRect(3, -13, 5, 3);
+
+            ctx.restore();
+
+            requestAnimationFrame(updateAndDrawArena);
+        }
+
+        window.onload = function () {
+            restoreSavedDisplaySettings();
+            resizeCanvas();
+            requestAnimationFrame(updateAndDrawArena);
+        };
+
+        // ==========================================
+        // 6. TRILINGUAL AI CHATBOX & VOICE MIC
+        // ==========================================
+        const chatMessages = document.getElementById("chatMessages");
+        const chatInput = document.getElementById("chatInput");
+        const chatLangSelect = document.getElementById("chatLangSelect");
+
+        const aiPhrases = {
+            en: {
+                welcome: 'Hello! Type your command or click the Mic 🎤 to speak.',
+                forward: 'Moving forward now!',
+                back: 'Reversing backward!',
+                left: 'Turning left!',
+                right: 'Turning right!',
+                stop: 'Emergency stop activated!',
+                wave: 'Waving both servo hands!',
+                up: 'Raising both hands up!',
+                down: 'Lowering both hands down!',
+                rest: 'Returning hands to center position.',
+                unknown: 'Command received! Try saying forward, back, left, right, wave, or stop.'
+            },
+            hi: {
+                welcome: 'नमस्ते! अपना कमांड लिखें या बोलने के लिए माइक 🎤 दबाएं।',
+                forward: 'रोबोट आगे बढ़ रहा है!',
+                back: 'रोबोट पीछे जा रहा है!',
+                left: 'बाएं मुड़ रहा हूँ!',
+                right: 'दाएं मुड़ रहा हूँ!',
+                stop: 'रोबोट रुक गया है!',
+                wave: 'दोनों हाथ हिला रहा हूँ!',
+                up: 'दोनों हाथ ऊपर कर दिए हैं!',
+                down: 'दोनों हाथ नीचे कर दिए हैं!',
+                rest: 'हाथ सामान्य स्थिति में आ गए हैं।',
+                unknown: 'क्षमा करें, कृपया आगे, पीछे, बाएं, दाएं, हाथ हिलाओ या रुको बोलें।'
+            },
+            hinglish: {
+                welcome: 'Namaste! Command type karein ya Mic 🎤 dabakar bolein (e.g., "aage chalo", "haath hilao", "stop").',
+                forward: 'Theek hai, robot aage chal raha hai!',
+                back: 'Robot peeche ja raha hai!',
+                left: 'Left turn le raha hoon!',
+                right: 'Right turn le raha hoon!',
+                stop: 'Robot stop kar diya hai!',
+                wave: 'Dono haath hila kar hello kar raha hoon!',
+                up: 'Dono haath upar kar diye hain!',
+                down: 'Dono haath neeche kar diye hain!',
+                rest: 'Hands ko rest position (90°) par kar diya hai.',
+                unknown: 'Samajh nahi aaya! Try karein: "aage chalo", "peeche", "left", "right", "wave", ya "stop".'
+            }
+        };
+
+        function updateChatLanguage() {
+            const lang = chatLangSelect.value;
+            appendChatMessage("bot", aiPhrases[lang].welcome);
+            if (recognition) {
+                recognition.lang = lang === "hi" ? "hi-IN" : "en-IN";
+            }
+        }
+
+        function clearChat() {
+            if (chatMessages) chatMessages.innerHTML = "";
+            updateChatLanguage();
+        }
+
+        function appendChatMessage(sender, text) {
+            if (!chatMessages) return;
+            const div = document.createElement("div");
+            div.className = sender === "user" ? "msg-user" : "msg-bot";
+            div.innerHTML = sender === "user" ? `🧑 <b>You:</b> ${text}` : `🤖 <b>Robot AI:</b> ${text}`;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function speakText(text) {
+            if (!("speechSynthesis" in window)) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            const lang = chatLangSelect.value;
+            utter.lang = lang === "hi" ? "hi-IN" : (lang === "hinglish" ? "en-IN" : "en-US");
+            window.speechSynthesis.speak(utter);
+        }
+
+        function handleUserChat(forcedText = null) {
+            const text = (forcedText !== null ? forcedText : chatInput.value).trim();
+            if (!text) return;
+
+            if (forcedText === null && chatInput) chatInput.value = "";
+            appendChatMessage("user", text);
+
+            const lower = text.toLowerCase();
+            const lang = chatLangSelect ? chatLangSelect.value : "hinglish";
+            const dict = aiPhrases[lang];
+            let reply = dict.unknown;
+
+            if (lower.includes("forward") || lower.includes("aage") || lower.includes("आगे") || lower.includes("front")) {
+                startMove("FORWARD");
+                setTimeout(stopMove, 1500);
+                reply = dict.forward;
+            } else if (lower.includes("back") || lower.includes("peeche") || lower.includes("piche") || lower.includes("पीछे")) {
+                startMove("BACK");
+                setTimeout(stopMove, 1500);
+                reply = dict.back;
+            } else if (lower.includes("left") || lower.includes("baaye") || lower.includes("baye") || lower.includes("बाएं")) {
+                startMove("LEFT");
+                setTimeout(stopMove, 900);
+                reply = dict.left;
+            } else if (lower.includes("right") || lower.includes("daaye") || lower.includes("daye") || lower.includes("दाएं")) {
+                startMove("RIGHT");
+                setTimeout(stopMove, 900);
+                reply = dict.right;
+            } else if (lower.includes("stop") || lower.includes("ruk") || lower.includes("band") || lower.includes("रुको")) {
+                stopMove();
+                reply = dict.stop;
+            } else if (lower.includes("wave") || lower.includes("hilao") || lower.includes("hello") || lower.includes("hi") || lower.includes("हिलाओ")) {
+                waveHands();
+                reply = dict.wave;
+            } else if (lower.includes("up") || lower.includes("upar") || lower.includes("ऊपर")) {
+                setBothServos(180);
+                reply = dict.up;
+            } else if (lower.includes("down") || lower.includes("neeche") || lower.includes("niche") || lower.includes("नीचे")) {
+                setBothServos(0);
+                reply = dict.down;
+            } else if (lower.includes("rest") || lower.includes("center") || lower.includes("mid")) {
+                setBothServos(90);
+                reply = dict.rest;
+            }
+
+            setTimeout(() => {
+                appendChatMessage("bot", reply);
+                speakText(reply);
+            }, 250);
+        }
+
+        // Voice Recognition (Web Speech API)
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        let isMicListening = false;
+
+        function resetMicUi(label = "Voice Mic: OFF") {
+            isMicListening = false;
+            const txt = document.getElementById("micStatusText");
+            const btn = document.getElementById("micBtn");
+            if (txt) txt.textContent = label;
+            if (btn) btn.classList.remove("btn-primary");
+        }
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = "en-IN";
+
+            recognition.onstart = () => {
+                isMicListening = true;
+                document.getElementById("micStatusText").textContent = "Listening... 🎙️";
+                document.getElementById("micBtn").classList.add("btn-primary");
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                handleUserChat(transcript);
+            };
+
+            recognition.onerror = (event) => {
+                let reason = "Mic Error: " + event.error;
+                if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+                    reason = "⚠️ Mic Permission Blocked! File Download karke Chrome mein kholein aur Mic Allow karein.";
+                } else if (event.error === "network") {
+                    reason = "⚠️ Voice Recognition ke liye Internet ON hona zaroori hai.";
+                } else if (event.error === "no-speech") {
+                    reason = "🔇 Koi awaaz sunai nahi di, dobara Mic dabayein.";
+                }
+                appendChatMessage("bot", reason);
+                resetMicUi("Voice Mic: OFF");
+            };
+
+            recognition.onend = () => {
+                resetMicUi("Voice Mic: OFF");
+            };
+        }
+
+        async function toggleVoiceMic() {
+            if (!SpeechRecognition || !recognition) {
+                appendChatMessage("bot", "⚠️ Aapke browser mein Voice Mic support nahi hai. Kripya Google Chrome use karein.");
+                return;
+            }
+
+            if (isMicListening) {
+                recognition.stop();
+                resetMicUi("Voice Mic: OFF");
+                return;
+            }
+
+            // Request explicit Microphone Permission first so Chrome shows Allow popup
+            try {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    stream.getTracks().forEach(track => track.stop());
+                }
+                recognition.lang = chatLangSelect.value === "hi" ? "hi-IN" : "en-IN";
+                recognition.start();
+            } catch (err) {
+                resetMicUi("Voice Mic: OFF");
+                appendChatMessage("bot", "⚠️ Mic Access Blocked! Preview window mein Mic block hota hai—file Download karke Google Chrome mein kholein aur Microphone 'Allow' karein.");
+            }
+        }
+    </script>
+</body>
+</html>
+```
